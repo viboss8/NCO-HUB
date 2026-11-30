@@ -1300,7 +1300,7 @@ function weeklyBrief(){
  const windowLabel=new Date(window.start+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})+'–'+new Date(window.end+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
  const groups=briefGroup('School, training & mission starts',relevantEvents.slice(0,5))+briefGroup('Follow-ups & deadlines',dueItems.slice(0,5))+briefGroup('Counseling targets',counsel.slice(0,5));
  if(!groups)return '';
- return '<section class="brief-card weekly"><div class="brief-head"><div><h2>Week Ahead</h2><p>'+e(windowLabel)+' • core starts, deadlines, and counseling targets</p></div></div><div class="brief-body"><div class="brief-groups">'+groups+'</div><p class="brief-source">Missing school reporting times are flagged for confirmation.</p></div></section>';
+ return '<section class="brief-card weekly"><div class="brief-head"><div><h2>Week Ahead</h2><p>'+e(windowLabel)+' • core starts, deadlines, and counseling targets</p></div></div><div class="brief-body"><div class="brief-groups">'+groups+'</div></div></section>';
 }
 function briefTimeLabel(value){
  if(!value)return '';
