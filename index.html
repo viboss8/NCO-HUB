@@ -1334,16 +1334,38 @@ function weeklyBrief(){
  ensureBriefWeather();
  return '<section class="brief-card weekly"><div class="brief-head"><div><h2>Week Ahead</h2><p>'+e(windowLabel)+' • school, training, missions, deadlines, and counseling targets</p></div></div><div class="brief-body">'+briefWeatherMarkup()+'<div class="brief-groups">'+briefGroup('School, training & mission starts',relevantEvents.slice(0,5),'No school, training, or mission starts are recorded for this work week.')+briefGroup('Follow-ups & deadlines',dueItems.slice(0,5),'No dated follow-ups or deadlines are recorded for this work week.')+briefGroup('Counseling targets',counsel.slice(0,5),'No counseling target dates fall this work week.')+'</div><p class="brief-source">Missing school reporting times are flagged for confirmation. Ordinary appointments stay in the calendar below.</p></div></section>';
 }
-function dailyBrief(counselAlerts,showWeather){
+function briefTimeLabel(value){
+ if(!value)return '';
+ const match=String(value).match(/^(\d{1,2}):(\d{2})/);
+ if(!match)return value;
+ const hour=Number(match[1]),minute=match[2],period=hour>=12?'PM':'AM';
+ return (hour%12||12)+':'+minute+' '+period;
+}
+function dailyBrief(counselAlerts,showWeather,todayPriorities,todayTodos){
  if(state.dailyBriefDismissedOn===today)return '';
- const upcoming=[],seen=new Set(),end=addDay(2);
- const addStart=(item,kind,ids)=>{
+ const dayItems=[],seen=new Set(),soon=addDay(2);
+ const addToday=(item,kind,ids)=>{
   const date=item.date||item.startDate||'',last=item.endDate||date;
-  if(!date||last<today||date>end||!briefRelevant(kind+' '+(item.title||item.course||'')))return;
-  const title=item.title||item.course||kind,key=(date+'|'+title).toLowerCase();
+  if(!date||date>today||last<today)return;
+  const title=item.title||item.course||kind,key=(date+'|'+title+'|'+(ids||[]).join(',')).toLowerCase();
   if(seen.has(key))return;seen.add(key);
-  const names=briefPeople(ids),school=/school|course|class/i.test(kind+' '+title),time=item.time||'';
-  let meta=date===today?'Starts today':'Starts '+briefDateLabel(date);
+  const names=briefPeople(ids),time=briefTimeLabel(item.time);
+  let meta=kind+(date<today?' • In progress today':' • Today');
+  if(time)meta+=' • '+time;
+  if(names)meta+=' • '+names;
+  dayItems.push({date:date===today?'Today':'In progress',title:names?names+' • '+title:title,meta});
+ };
+ (state.events||[]).forEach(x=>addToday(x,x.type||'Event',x.soldierIds||(x.soldierId?[x.soldierId]:[])));
+ (state.training||[]).filter(x=>x.status!=='Cancelled').forEach(x=>addToday(x,'Training',x.participants||(x.instructorId?[x.instructorId]:[])));
+ (state.prepPlans||[]).forEach(x=>addToday(x,x.type||'School / preparation',x.soldierId?[x.soldierId]:[]));
+ const upcoming=[],upcomingSeen=new Set();
+ const addStart=(item,kind,ids)=>{
+  const date=item.date||item.startDate||'';
+  if(!date||date<=today||date>soon||!briefRelevant(kind+' '+(item.title||item.course||'')))return;
+  const title=item.title||item.course||kind,key=(date+'|'+title).toLowerCase();
+  if(upcomingSeen.has(key))return;upcomingSeen.add(key);
+  const names=briefPeople(ids),school=/school|course|class/i.test(kind+' '+title),time=briefTimeLabel(item.time);
+  let meta='Starts '+briefDateLabel(date);
   if(time)meta+=' • '+time;
   if(names)meta+=' • '+names;
   if(school&&!time&&!item.location)meta+=' • Confirm report time and location';
@@ -1352,13 +1374,14 @@ function dailyBrief(counselAlerts,showWeather){
  (state.events||[]).forEach(x=>addStart(x,x.type||'Event',x.soldierIds||(x.soldierId?[x.soldierId]:[])));
  (state.training||[]).filter(x=>x.status!=='Cancelled').forEach(x=>addStart(x,'Training',x.participants||(x.instructorId?[x.instructorId]:[])));
  (state.prepPlans||[]).forEach(x=>addStart(x,x.type||'School / preparation',x.soldierId?[x.soldierId]:[]));
- const overdue=(state.tasks||[]).filter(x=>!x.done&&x.due&&x.due<=today).slice(0,3).map(x=>({date:x.due,title:x.title,meta:(x.due<today?'Overdue':'Due today')+(x.soldierId?' • '+who(x.soldierId):''),alert:true}));
- const counseling=(counselAlerts||[]).filter(x=>x.status==='Overdue'||(x.due&&x.due<=today)).slice(0,3).map(x=>({date:x.due||'',title:x.soldier.name+' • Counseling',meta:x.status==='Overdue'?'Overdue':'Target due today',alert:x.status==='Overdue'}));
- const other=[...upcoming.slice(0,3),...overdue,...counseling].slice(0,6);
+ dayItems.push(...upcoming);
+ dayItems.sort((a,b)=>(a.date==='Today'?-1:1)-(b.date==='Today'?-1:1)||String(a.date).localeCompare(String(b.date)));
+ const due=[...(todayPriorities||[]).filter(x=>x.due&&x.due<=today).map(x=>({date:x.due,title:x.title,meta:(x.due<today?'Overdue':'Due today')+(x.subtitle?' • '+x.subtitle:''),alert:x.due<today})),...(todayTodos||[]).map(x=>({date:x.due||'Today',title:x.title,meta:'To-do due today',alert:false}))].slice(0,8);
+ const counseling=(counselAlerts||[]).filter(x=>x.status==='Overdue'||(x.due&&x.due<=today)).slice(0,5).map(x=>({date:x.due||'',title:x.soldier.name+' • Counseling',meta:x.status==='Overdue'?'Overdue':'Target due today',alert:x.status==='Overdue'}));
  if(showWeather)ensureBriefWeather();
  const weather=showWeather?briefWeatherMarkup():'';
- const heads=other.length?'<div class="brief-groups">'+briefGroup('Heads-up for today',other,'')+'</div>':'<p class="brief-empty">No school starts, overdue follow-ups, or counseling targets are recorded for today. Review Today’s Tasks below.</p>';
- return '<section class="brief-card daily"><div class="brief-head"><div><h2>Today’s Brief</h2><p>Quick look at time-sensitive updates</p></div><button class="brief-dismiss" type="button" data-act="dismiss-daily-brief" aria-label="Dismiss today’s brief">×</button></div><div class="brief-body">'+weather+heads+'</div></section>';
+ const heads='<div class="brief-groups">'+briefGroup('Today’s schedule',dayItems.slice(0,8),'No appointments or school events are recorded for today.')+briefGroup('Tasks and due items',due,'No tasks are due or overdue today.')+briefGroup('Counseling',counseling,'No counseling target is due today.')+'</div>';
+ return '<section class="brief-card daily"><div class="brief-head"><div><h2>Today’s Brief</h2><p>Today’s appointments, tasks, and time-sensitive updates</p></div><button class="brief-dismiss" type="button" data-act="dismiss-daily-brief" aria-label="Dismiss today’s brief">×</button></div><div class="brief-body">'+weather+heads+'</div></section>';
 }
 function isWeeklyBriefDay(){const day=new Date(today+'T12:00:00').getDay();return day===0||day===1}
 function homeBriefs(){
@@ -1400,7 +1423,7 @@ function home(){
   homeBriefs()+'<div class="banner">Browser-local workspace. Do not enter identifiable personnel schedules or sensitive duty information until approved for this environment.</div>'+
   (!state.soldiers.some(s=>s.active!==false)?'<div class="setup-strip"><strong>Set up your section</strong><p>Your roster has not been imported into this browser. Go to Soldiers and select Import Roster to restore the hierarchy. This does not happen automatically from the chat.</p><button class="btn primary" data-act="goto" data-id="soldiers">Open Soldiers and Import Roster</button></div>':'')+
   
-  dailyBrief(counselAlerts,!isWeeklyBriefDay())+'<div class="home-action-grid">'+
+  dailyBrief(counselAlerts,!isWeeklyBriefDay(),todayPriorities,todayTodos)+'<div class="home-action-grid">'+
    panel('WHAT ARE MY SOLDIERS DOING TODAY?',soldierCards,'<button class="text-button" data-act="goto" data-id="soldiers">Soldier profiles ›</button>')+
    panel('Today’s Tasks',dailyTasks,'<button class="text-button" data-act="goto" data-id="tasks">All my tasks ›</button>')+
    dailyCheckIn()+
