@@ -1360,9 +1360,10 @@ function dailyBrief(counselAlerts,showWeather){
  const heads=other.length?'<div class="brief-groups">'+briefGroup('Heads-up for today',other,'')+'</div>':'<p class="brief-empty">No school starts, overdue follow-ups, or counseling targets are recorded for today. Review Today’s Tasks below.</p>';
  return '<section class="brief-card daily"><div class="brief-head"><div><h2>Today’s Brief</h2><p>Quick look at time-sensitive updates</p></div><button class="brief-dismiss" type="button" data-act="dismiss-daily-brief" aria-label="Dismiss today’s brief">×</button></div><div class="brief-body">'+weather+heads+'</div></section>';
 }
-function homeBriefs(counselAlerts){
- const weekly=weeklyBrief(),daily=dailyBrief(counselAlerts,!weekly);
- return weekly||daily?'<div class="brief-stack">'+weekly+daily+'</div>':'';
+function isWeeklyBriefDay(){const day=new Date(today+'T12:00:00').getDay();return day===0||day===1}
+function homeBriefs(){
+ const weekly=weeklyBrief();
+ return weekly?'<div class="brief-stack">'+weekly+'</div>':'';
 }
 function home(){
  syncCheckInTodos();
@@ -1396,10 +1397,10 @@ function home(){
  return heading('DAILY LEADERSHIP VIEW','Mission Control','Start with your Soldiers’ priorities, then your own. When both are clear, use the open time to build readiness.',
   '<div class="action-row"><button class="btn primary" data-act="quick-add">+ Add Item</button></div>')+
 '<div class="metrics">'+metric('Today',todayEvents.length,'Calendar commitments','calendar','schedule')+metric('Today’s Tasks',todayPriorities.length+todayTodos.length,'Priorities and to-dos','tasks','my-actions')+metric('Soldier Actions',soldierActions.length,'Assigned work and requirements','users','soldier-actions')+metric('Active Soldiers',activeSoldiersInCommandOrder().length,'Profiles on this device','users','soldiers')+'</div>'+
-  homeBriefs(counselAlerts)+'<div class="banner">Browser-local workspace. Do not enter identifiable personnel schedules or sensitive duty information until approved for this environment.</div>'+
+  homeBriefs()+'<div class="banner">Browser-local workspace. Do not enter identifiable personnel schedules or sensitive duty information until approved for this environment.</div>'+
   (!state.soldiers.some(s=>s.active!==false)?'<div class="setup-strip"><strong>Set up your section</strong><p>Your roster has not been imported into this browser. Go to Soldiers and select Import Roster to restore the hierarchy. This does not happen automatically from the chat.</p><button class="btn primary" data-act="goto" data-id="soldiers">Open Soldiers and Import Roster</button></div>':'')+
   
-  '<div class="home-action-grid">'+
+  dailyBrief(counselAlerts,!isWeeklyBriefDay())+'<div class="home-action-grid">'+
    panel('WHAT ARE MY SOLDIERS DOING TODAY?',soldierCards,'<button class="text-button" data-act="goto" data-id="soldiers">Soldier profiles ›</button>')+
    panel('Today’s Tasks',dailyTasks,'<button class="text-button" data-act="goto" data-id="tasks">All my tasks ›</button>')+
    dailyCheckIn()+
