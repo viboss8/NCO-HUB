@@ -341,7 +341,7 @@ body:has(.calendar-workspace) .main .content{max-width:none;width:100%;padding-l
 .calendar-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;width:100%;min-width:0}
 .calendar-weekday{text-align:left;padding:0 9px 8px;font-weight:750;color:#536a56;font-size:12px}
 .calendar-blank{min-height:114px;background:#f7f5ed;border-radius:8px;opacity:.35}
-.calendar-cell{display:flex;flex-direction:column;min-width:0;min-height:124px;padding:9px 7px;text-align:left;background:white;border:1px solid #dce1d4;border-radius:9px;color:#253b2b;overflow:hidden;gap:6px}
+.calendar-cell{display:flex;flex-direction:column;min-width:0;height:132px;min-height:132px;padding:8px 6px;text-align:left;background:white;border:1px solid #dce1d4;border-radius:9px;color:#253b2b;overflow:hidden;gap:4px}
 .calendar-cell.weekend{background:#f5f5ef}.calendar-cell.today{border:2px solid #446b4b;background:#f0f6ed}
 .calendar-cell:hover{border-color:#6e8d6c;background:#f2f6ed}
 .calendar-cell-top{display:flex;justify-content:space-between;align-items:center;gap:3px;min-width:0}
@@ -349,9 +349,9 @@ body:has(.calendar-workspace) .main .content{max-width:none;width:100%;padding-l
 .due-count{font-size:10px;color:#8b541a;background:#f9e8c9;padding:2px 4px;border-radius:5px;white-space:nowrap}
 .calendar-holiday{font-size:10px;color:#866028}
 .calendar-day-activity{display:flex;flex-direction:column;gap:4px;min-width:0}
-.month-priority{background:#f6e6cb;color:#634014;border-left:3px solid #c68837;border-radius:3px;padding:5px 4px;font-size:11px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.month-priority{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f6e6cb;color:#634014;border-left:3px solid #c68837;border-radius:3px;padding:3px 4px;font-size:9px;font-weight:700;line-height:1.2}
 .month-priority.is-followup{background:#e2edf6;border-color:#467b9a;color:#264d64}
-.month-passive{display:block;border-left:3px solid #819976;background:#e8f0e4;border-radius:3px;padding:2px 4px;font-size:10px;color:#3e6444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;min-height:16px}
+.month-passive{display:block;min-width:0;max-width:100%;border-left:3px solid #819976;background:#e8f0e4;border-radius:3px;padding:2px 4px;font-size:9px;color:#3e6444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;min-height:15px}.month-more{display:block;min-width:0;color:#56634d;font-size:9px;font-weight:750;line-height:1.2;white-space:nowrap}
 .month-passive.edge-start,.month-passive.edge-end{font-weight:700;background:#d3e3cb;color:#244c2d}
 .calendar-week-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 .calendar-week-card{background:#fff;border:1px solid #d5dfd0;border-radius:12px;padding:14px;min-width:0}
@@ -379,7 +379,7 @@ body:has(.calendar-workspace) .main .content{padding-left:9px;padding-right:9px}
 .calendar-workspace .calendar-surface{padding:12px 8px;border-radius:12px}
 .calendar-workspace .calendar-mobile-hint{display:block}
 .calendar-month-grid{min-width:0;width:calc(140% + 2px);gap:5px;grid-template-columns:repeat(7,minmax(0,1fr))}
-.calendar-cell{min-height:132px;padding:6px 4px}.calendar-weekday{padding-left:4px;padding-right:4px}.calendar-cell-top strong{font-size:15px}
+.calendar-cell{height:124px;min-height:124px;padding:6px 4px;gap:3px}.calendar-day-activity{gap:2px}.calendar-weekday{padding-left:4px;padding-right:4px}.calendar-cell-top strong{font-size:15px}
 .calendar-week-card{padding:14px}
 .calendar-week-list{gap:10px}
 .calendar-bar{flex-wrap:wrap}
@@ -2040,6 +2040,23 @@ function passiveLabel(x,d){
  if(d===x.end)return 'Ends: '+x.name;
  return x.name;
 }
+function monthPriorityLabel(item){
+ let name=String(item.name||'').replace(/\s+/g,' ').trim();
+ const compact=[
+  ['Instructor / briefer notified • ','Notify'],
+  ['Training location confirmed • ','Location'],
+  ['Required resources confirmed • ','Resources'],
+  ['Slides / training materials ready (or not needed) • ','Slides'],
+  ['Prepare for ','Prep'],
+  ['Counseling: ','Counsel • '],
+  ['Confirmed promotion board • ','Board • '],
+  ['Confirmed promotion effective date • ','Promotion • '],
+  ['Career review • ','Career • ']
+ ];
+ for(const [prefix,label] of compact){if(name.startsWith(prefix)){name=label+name.slice(prefix.length);break}}
+ const limit=30;
+ return name.length>limit?name.slice(0,limit-1).trimEnd()+'…':name;
+}
 function calendar(){
  const base=dateAt(today),monthBase=dateAt(today),weekBase=dateAt(today);
  monthBase.setDate(1);monthBase.setMonth(monthBase.getMonth()+calendarOffset);
@@ -2050,9 +2067,12 @@ function calendar(){
  const calendarCells=Array.from({length:gridStart},()=>'<div class="calendar-blank" aria-hidden="true"></div>').join('')+
  Array.from({length:last},(_,i)=>{
   const d=dateKey(new Date(y,m,i+1,12)),data=calendarDayData(d),holiday=dayOffLabel(d),weekend=[0,6].includes(dateAt(d).getDay());
-  const important=data.due.map(x=>'<span class="month-priority '+(x.group==='followup'?'is-followup':'')+'">'+e(x.name)+'</span>').join('');
-  const passive=data.passive.map(x=>'<span class="month-passive '+(d===x.start?'edge-start ':d===x.end?'edge-end ':'')+'" title="'+e(x.name)+'">'+e(passiveLabel(x,d))+'</span>').join('');
-  return '<button class="calendar-cell '+(d===today?'today ':'')+(weekend?'weekend ':'')+'" data-act="calendar-day" data-id="'+d+'" aria-label="'+e(fmt(d,{weekday:'long',month:'long',day:'numeric'}))+'"><div class="calendar-cell-top"><strong>'+String(i+1)+'</strong>'+(data.due.length?'<span class="due-count">'+data.due.length+' due</span>':'')+'</div>'+(holiday?'<span class="calendar-holiday">'+e(holiday)+'</span>':'')+'<div class="calendar-day-activity">'+important+passive+'</div></button>'
+  const visibleDue=data.due.slice(0,2),visiblePassive=data.passive.slice(0,2);
+  const important=visibleDue.map(x=>'<span class="month-priority '+(x.group==='followup'?'is-followup':'')+'" title="'+e(x.name)+'">'+e(monthPriorityLabel(x))+'</span>').join('');
+  const passive=visiblePassive.map(x=>'<span class="month-passive '+(d===x.start?'edge-start ':d===x.end?'edge-end ':'')+'" title="'+e(x.name)+'">'+e(passiveLabel(x,d))+'</span>').join('');
+  const hiddenCount=Math.max(0,data.due.length-visibleDue.length)+Math.max(0,data.passive.length-visiblePassive.length);
+  const more=hiddenCount?'<span class="month-more">+'+hiddenCount+' more</span>':'';
+  return '<button class="calendar-cell '+(d===today?'today ':'')+(weekend?'weekend ':'')+'" data-act="calendar-day" data-id="'+d+'" aria-label="'+e(fmt(d,{weekday:'long',month:'long',day:'numeric'}))+'"><div class="calendar-cell-top"><strong>'+String(i+1)+'</strong>'+(data.due.length?'<span class="due-count">'+data.due.length+' due</span>':'')+'</div>'+(holiday?'<span class="calendar-holiday">'+e(holiday)+'</span>':'')+'<div class="calendar-day-activity">'+important+passive+more+'</div></button>'
  }).join('');
  const monthHeader=monthBase.toLocaleDateString('en-US',{month:'long',year:'numeric'});
  const monthHTML='<div class="calendar-surface"><div class="calendar-bar"><h2>'+monthHeader+'</h2><div class="calendar-nav"><button class="btn tiny" data-act="month-prev" aria-label="Previous month">‹</button><button class="btn tiny" data-act="month-now">Today</button><button class="btn tiny" data-act="month-next" aria-label="Next month">›</button></div></div><p class="calendar-mobile-hint">Swipe sideways to view all seven days. Tap a date for its week.</p><div class="calendar-month-scroll" tabindex="0" aria-label="Scrollable month calendar"><div class="calendar-month-grid">'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>'<div class="calendar-weekday">'+x+'</div>').join('')+calendarCells+'</div></div></div>';
