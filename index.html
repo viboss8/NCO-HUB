@@ -571,7 +571,7 @@ body:has(.soldiers-workspace) .main .content{padding-bottom:90px}
 .training-week-heading strong{font-size:15px}
 .training-week-heading span{font-size:11px;color:#62705a}
 .training-event-row{display:flex;align-items:center;gap:9px;text-align:left;width:100%;padding:10px 4px;background:transparent;border:0;border-bottom:1px solid #eeeae1;color:#273e30;min-width:0}
-.training-event-row:hover{background:#f5f7f0}
+.training-event-row:hover{background:#f5f7f0}.training-state-mark{display:grid;place-items:center;flex:0 0 25px;width:25px;height:25px;border-radius:50%;font-size:17px;font-weight:900;line-height:1}.training-state-mark.skipped{background:#fff1c7;border:1px solid #d3a33d;color:#986d12}.training-state-mark.canceled{background:#eeece6;border:1px solid #b8b3a8;color:#777368}.training-state-mark.completed{background:#e2f0e2;border:1px solid #86a886;color:#32713c}.training-row-arrow{flex:0 0 18px;text-align:center;color:#65755d;font-size:20px}.training-event-row.is-skipped .training-event-text strong,.training-event-row.is-canceled .training-event-text strong{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:#9a813f}.training-event-row.is-skipped .training-event-text small{color:#85691f!important}.training-event-row.is-canceled .training-event-text strong,.training-event-row.is-canceled .training-event-text small{color:#858276!important}.training-event-row.is-completed .training-event-text small{color:#3f7444!important}
 .training-event-date{font-size:11px;white-space:nowrap;font-weight:750;color:#4f6d50}
 .training-event-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .training-event-text strong{font-size:12px;white-space:normal}
@@ -1905,6 +1905,21 @@ function eightProgressDrawer(p){
  '<div class="action-row"><button class="btn" data-act="eight-edit" data-id="'+e(p.id)+'">Edit planning answers</button><button class="btn" data-act="training-detail" data-id="'+e(p.trainingId)+'">Section training entry ›</button></div><button class="text-button" data-act="eight-delete" data-id="'+e(p.id)+'">Delete plan and linked records</button>';
 }
 
+function trainingWeekEventRow(t){
+ const status=String(t.status||'Planned'),normalized=status.toLowerCase();
+ const skipped=normalized==='skipped',canceled=normalized==='canceled'||normalized==='cancelled',completed=normalized==='completed'||normalized==='conducted';
+ const classes=['training-event-row',skipped?'is-skipped':'',canceled?'is-canceled':'',completed?'is-completed':''].filter(Boolean).join(' ');
+ const makeUp=skipped&&/make-up/i.test(t.missedResolution||'');
+ const statusText=status+(makeUp?' • Make-up scheduled':'');
+ const readiness=trainingReadyState(t);
+ let mark='';
+ if(skipped)mark='<span class="training-state-mark skipped" aria-label="Skipped'+(makeUp?', make-up scheduled':'')+'" title="'+(makeUp?'Skipped, make-up scheduled':'Skipped')+'">✕</span>';
+ else if(canceled)mark='<span class="training-state-mark canceled" aria-label="Canceled" title="Canceled">✕</span>';
+ else if(completed)mark='<span class="training-state-mark completed" aria-label="Completed" title="Completed">✓</span>';
+ else if(readiness.active&&!readiness.ready)mark='<span class="training-warning-mark '+(readiness.urgency==='amber'?'training-warning-amber':'')+'" aria-label="'+(readiness.urgency==='red'?'Training needs attention':'Preparation pending')+'" title="'+(readiness.urgency==='red'?'Urgent: notify instructor or finish preparation within seven working days':'Preparation pending, class is more than seven working days away')+'">!</span>';
+ else mark='<span class="training-row-arrow" aria-hidden="true">›</span>';
+ return '<button class="'+classes+'" data-act="training-detail" data-id="'+e(t.id)+'"><span class="training-event-date">'+fmt(t.date,{weekday:'short',day:'numeric'})+'</span><span class="training-event-text"><strong>'+e(t.title)+'</strong><small>'+(t.time?e(t.time)+' • ':'')+e(statusText)+(t.demo?' • DEMO':t.planId?' • 8-Step Plan':'')+' • '+e(t.instructorId?who(t.instructorId):t.outsideInstructor||t.instructor||'Instructor not assigned')+'</small></span>'+mark+'</button>';
+}
 function training(){
  const block=trainingBlock(),c=trainingConfig(),all=state.training||[];
  const inBlock=all.filter(t=>t.date<=block[2].end&&(t.endDate||t.date)>=block[0].start).sort((a,b)=>a.date.localeCompare(b.date));
@@ -1912,7 +1927,7 @@ function training(){
  const upcoming=all.filter(t=>(t.endDate||t.date)>=today&&!['Canceled','Skipped'].includes(t.status)).length;
  const openPrep=prepItems(),readinessAlerts=trainingReadinessAlerts();
  const byWeek=block.map(w=>'<div class="training-week"><div class="training-week-heading"><strong>'+e(w.label)+'</strong><span>'+fmt(w.start,{month:'short',day:'numeric'})+' to '+fmt(w.end,{month:'short',day:'numeric'})+'</span></div>'+
-  (inBlock.filter(t=>t.date<=w.end&&(t.endDate||t.date)>=w.start).map(t=>'<button class="training-event-row" data-act="training-detail" data-id="'+e(t.id)+'"><span class="training-event-date">'+fmt(t.date,{weekday:'short',day:'numeric'})+'</span><span class="training-event-text"><strong>'+e(t.title)+'</strong><small>'+(t.time?e(t.time)+' • ':'')+e(t.status||'Planned')+(t.demo?' • DEMO':t.planId?' • 8-Step Plan':'')+' • '+e(t.instructorId?who(t.instructorId):t.outsideInstructor||t.instructor||'Instructor not assigned')+'</small></span>'+(trainingReadyState(t).active&&!trainingReadyState(t).ready?'<span class="training-warning-mark '+(trainingReadyState(t).urgency==='amber'?'training-warning-amber':'')+'" aria-label="'+(trainingReadyState(t).urgency==='red'?'Training needs attention':'Preparation pending')+'" title="'+(trainingReadyState(t).urgency==='red'?'Urgent: notify instructor or finish preparation within seven working days':'Preparation pending, class is more than seven working days away')+'">!</span>':'<span aria-hidden="true">›</span>')+'</button>').join('')||'<div class="training-week-empty training-empty-add"><span>No section training scheduled</span><button type="button" class="training-week-add" data-act="training-week-add" data-id="'+e(w.start)+'" aria-label="Add section training to '+e(w.label)+'" title="Add training to '+e(w.label)+'">+</button></div>')+'</div>').join('');
+  (inBlock.filter(t=>t.date<=w.end&&(t.endDate||t.date)>=w.start).map(trainingWeekEventRow).join('')||'<div class="training-week-empty training-empty-add"><span>No section training scheduled</span><button type="button" class="training-week-add" data-act="training-week-add" data-id="'+e(w.start)+'" aria-label="Add section training to '+e(w.label)+'" title="Add training to '+e(w.label)+'">+</button></div>')+'</div>').join('');
  const reqTable='<div class="panel table-wrap"><table class="data-table"><thead><tr><th>Course / requirement</th><th>Soldier</th><th>Enrollment</th><th>Attendance</th><th>Completion</th><th>Deadline</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+e(r.course)+'</strong></td><td>'+e(who(r.soldierId))+'</td><td>'+chip(r.enrollment)+'</td><td>'+chip(r.attendance)+'</td><td>'+chip(r.completion)+'</td><td>'+fmt(r.due)+'</td><td><button class="text-button" data-act="requirement-detail" data-id="'+e(r.id)+'">Edit ›</button></td></tr>').join('')+'</tbody></table>'+(rows.length?'':'<div class="empty">No matching requirements.</div>')+'</div>';
  return '<div class="training-workspace">'+heading('TRAINING MANAGEMENT','Training & Planning','Section classes, Soldier requirements, and preparation in one place.')+
  '<div class="training-toolbar"><button class="btn primary" data-act="new-training">+ Add Section Training</button><button class="btn" data-act="eight-new">+ Plan a Training or Class (8-Step)</button><button class="btn" data-act="new-prep">Guided Training Setup</button><button class="btn" data-act="training-config">FY / T-week settings</button></div>'+
