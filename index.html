@@ -2223,7 +2223,7 @@ function formSave(form,submitter){let f=Object.fromEntries(new FormData(form).en
  const endDate=f.endDate||f.date;if(!f.title?.trim()||!f.date||!f.time||endDate<f.date){notify('Enter a training title, date and time.');return}
  const old=state.training.find(x=>x.id===id)||{},allSectionIds=old.sectionSoldierIds?.length?old.sectionSoldierIds:activeSoldiersInCommandOrder().map(x=>x.id),attendanceAllSection=f.attendanceAllSection==='yes';
  const instructorId=f.instructorId||'',outsideInstructor=(f.outsideInstructor||'').trim(),attendedIds=attendanceAllSection?allSectionIds:Array.from(new Set(new FormData(form).getAll('attendedIds')));
- upsert('training',{...old,id:id||idNew(),title:f.title.trim(),date:f.date,endDate,time,completedAt:f.completionConfirmed==='yes'?(old.completedAt||today):'',
+ upsert('training',{...old,id:id||idNew(),title:f.title.trim(),date:f.date,endDate,time:f.time||old.time||'',completedAt:f.completionConfirmed==='yes'?(old.completedAt||today):'',
  instructorId,outsideInstructor,instructor:instructorId?who(instructorId):outsideInstructor,
  readyChecks:Object.fromEntries(trainingReadyChecks.map(x=>[x.id,!!form.querySelector('[name="ready_'+x.id+'"]')?.checked])),
  duration:Number(f.duration)||60,equipment:f.equipment||'',location:f.location||'',notes:f.notes||'',status:f.status||'Planned',completionConfirmed:f.completionConfirmed==='yes',attendanceAllSection,sectionSoldierIds:allSectionIds,outcome:f.outcome||'Not assessed',participants:[],attendedIds,entireSection:true});
